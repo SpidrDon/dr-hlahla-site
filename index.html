@@ -333,6 +333,16 @@ footer .wrap{display:grid;gap:22px}
 .js .reveal.in{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}.js .reveal{opacity:1;transform:none}}
 :focus-visible{outline:2px solid var(--lav);outline-offset:3px}
+.stars{color:#e0a800;letter-spacing:2px}
+.rv{background:var(--lavl);color:var(--ink);border-radius:var(--r);padding:22px;display:flex;flex-direction:column;gap:10px}
+.rv p{margin:0;white-space:pre-line;font-size:.92rem}
+.rv .who{margin-top:auto;font-family:var(--head);font-weight:700;font-size:.86rem;color:var(--plum)}
+.rv .who small{display:block;font-family:var(--body);font-weight:400;color:var(--muted);font-size:.78rem;margin-top:2px}
+.starpick{display:flex;gap:4px;border:0;padding:0;margin:0 0 14px}
+.starpick legend{font-size:.78rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--plum);margin-bottom:4px;padding:0}
+.starpick button{background:none;border:0;font-size:2rem;line-height:1;color:#c9bcd3;cursor:pointer;min-width:44px;min-height:44px;padding:0}
+.starpick button.on{color:#e0a800}
+.ok-msg{color:#1d6b3a;font-size:.9rem;min-height:1.2em}
 </style>
 </head>
 <body>
@@ -487,8 +497,17 @@ footer .wrap{display:grid;gap:22px}
       <div class="grid g3">
         <a class="card big-link reveal" href="#page-portfolio"><div><div class="meta">Portfolio</div><h3 style="margin-top:6px">Experience, assignments &amp; education</h3><p>Four decades of roles, 17 organisations served and the qualifications behind them.</p></div><span class="go">Open portfolio →</span></a>
         <a class="card big-link reveal" href="#page-books"><div><div class="meta">Bookstore &amp; research</div><h3 style="margin-top:6px">Books &amp; publications</h3><p>Two books and two peer-reviewed articles on HR, governance and emotional intelligence.</p></div><span class="go">Open bookstore →</span></a>
-        <div class="soon reveal"><span class="pill">Coming soon</span><h3>Client results &amp; testimonials</h3><p>Words from the boards, ministries and institutions Dr Hlahla has worked with, published with their permission.</p><a class="btn btn-primary" id="shareExp" target="_blank" rel="noopener">Share your experience</a></div>
+        <div class="soon reveal" id="revCard"><span class="pill">Client reviews</span><h3>What clients say</h3><p id="revSummary">Worked with Dr Hlahla? Rate the service you received and share your experience.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" type="button" data-review>Leave a review</button><a class="btn btn-ghost" href="#reviews" id="revRead" hidden>Read reviews</a></div></div>
       </div>
+    </div>
+  </section>
+
+  <!-- REVIEWS (filled from /api/reviews) -->
+  <section id="reviews" hidden>
+    <div class="wrap">
+      <div><div class="eyebrow">Client reviews</div><h2>What clients say</h2><p class="sub" id="revAvg"></p></div>
+      <div class="grid g3" id="revList"></div>
+      <p style="margin-top:22px"><button class="btn btn-primary" type="button" data-review>Leave a review</button></p>
     </div>
   </section>
 
@@ -673,6 +692,32 @@ footer .wrap{display:grid;gap:22px}
   </form>
 </div>
 
+<!-- REVIEW -->
+<div class="modal" id="revModal" role="dialog" aria-modal="true" aria-labelledby="revTitle">
+  <form class="sheet" id="revForm" novalidate>
+    <div class="sheet-head">
+      <div><div class="eyebrow" style="color:var(--lav2)">Client review</div><h3 id="revTitle">Leave a review</h3></div>
+      <button type="button" class="x" data-close aria-label="Close">×</button>
+    </div>
+    <p style="margin:0 0 14px;font-size:.9rem;color:var(--muted)">Your name, rating and review appear on this website as soon as you post. Your email stays private: it confirms it is you, and you can use the same email later to update your review.</p>
+    <p hidden><label>Leave empty <input id="vWebsite" tabindex="-1" autocomplete="off"></label></p>
+    <div class="row2">
+      <div class="field"><label for="vFirst">First name</label><input id="vFirst" autocomplete="given-name" maxlength="40" required></div>
+      <div class="field"><label for="vSurname">Surname</label><input id="vSurname" autocomplete="family-name" maxlength="40" required></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="vEmail">Email (kept private)</label><input id="vEmail" type="email" autocomplete="email" maxlength="120" required></div>
+      <div class="field"><label for="vOrg">Organisation (optional)</label><input id="vOrg" autocomplete="organization" maxlength="80"></div>
+    </div>
+    <div class="field"><label for="vService">Service you received</label><select id="vService" required><option value="">Choose one…</option></select></div>
+    <fieldset class="starpick" id="vStars"><legend>Your rating</legend></fieldset>
+    <div class="field"><label for="vText">Your review</label><textarea id="vText" rows="4" maxlength="800" required placeholder="What did you work on together, and what changed as a result?"></textarea></div>
+    <label class="check"><input type="checkbox" id="vConsent"> I agree that my name, organisation, rating and review are shown publicly on this website.</label>
+    <div class="err" id="vErr"></div>
+    <button class="btn btn-dark" type="submit" id="vSubmit" style="width:100%;justify-content:center">Post review</button>
+  </form>
+</div>
+
 <!-- PROOF OF PAYMENT -->
 <div class="modal" id="popModal" role="dialog" aria-modal="true" aria-labelledby="popTitle">
   <form class="sheet" id="popForm" name="proof-of-payment" method="POST" enctype="multipart/form-data" data-netlify="true" netlify-honeypot="bot-field" novalidate>
@@ -723,6 +768,7 @@ const SITE = {
     photo: "photo.jpg", photoAlt: "Portrait of Dr Donald Hlahla",
     badge: { big: "35+", small: "Years" }
   },
+  hiddenReviews: [], // review ids to hide from the site, e.g. "a1b2c3d4e5f6"
   formHosts: [], // add the custom domain here once bought, e.g. "donaldhlahla.com"
   business: { legal: "Dr Donald Hlahla", city: "Klein Windhoek, Windhoek, Namibia" },
   contact: {
@@ -1013,7 +1059,6 @@ function calcSummary(){ return SITE.calc.filter(c => qty[c.id]).map(c => `${qty[
 /* ---------- gallery ---------- */
 $('#gallery').innerHTML = SITE.gallery.map((g, i) => `<button class="gal ${g.wide ? 'wide' : ''}" data-lb="${i}"><img src="${esc(g.src)}" alt="${esc(g.cap)}" loading="lazy"><span>${esc(g.cap)}</span></button>`).join('');
 
-$('#shareExp').href = waLink('Hello Dr Hlahla, I would like to share feedback on working with you.');
 $('#footLegal').textContent = SITE.business.city;
 $('#footFine').textContent = `© ${new Date().getFullYear()} ${SITE.business.legal}. All rights reserved.`;
 $('#socials').innerHTML = `<a href="${esc(C.linkedin)}" target="_blank" rel="noopener" aria-label="LinkedIn">${ICON.in}</a><a href="mailto:${esc(C.email)}" aria-label="Email">${ICON.mail}</a>${C.whatsapp ? `<a href="https://wa.me/${esc(C.whatsapp)}" target="_blank" rel="noopener" aria-label="WhatsApp">${ICON.wa}</a>` : ''}`;
@@ -1465,6 +1510,50 @@ const Globe = (() => {
   return { setGeo, focus };
 })();
 window.__setGeo = Globe.setGeo;
+
+/* Client reviews: posted to /api/reviews (Netlify Function + Blobs) and shown straight away. */
+const revModal = $('#revModal'); let revStars = 0;
+const starStr = n => '★'.repeat(n) + '☆'.repeat(5 - n);
+const revDate = d => { try { return new Date(d).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); } catch { return ''; } };
+function renderReviews(list){
+  const hide = SITE.hiddenReviews || []; list = list.filter(r => !hide.includes(r.id));
+  if (!list.length) { $('#reviews').hidden = true; $('#revRead').hidden = true; return; }
+  const avg = list.reduce((t, r) => t + r.stars, 0) / list.length, n = list.length, label = `${avg.toFixed(1)} out of 5 from ${n} review${n === 1 ? '' : 's'}`;
+  $('#revSummary').innerHTML = `<span class="stars" aria-hidden="true">${starStr(Math.round(avg))}</span> ${label}. Worked with Dr Hlahla? Add yours.`;
+  $('#revAvg').innerHTML = `<span class="stars" aria-hidden="true">${starStr(Math.round(avg))}</span> ${label}`;
+  $('#revList').innerHTML = list.map(r => `<article class="rv"><div class="stars" role="img" aria-label="${r.stars} out of 5 stars">${starStr(r.stars)}</div><p>${esc(r.text)}</p><div class="who">${esc(r.name)}<small>${[r.org, r.service, revDate(r.date)].filter(Boolean).map(esc).join(' · ')}</small></div></article>`).join('');
+  $('#reviews').hidden = false; $('#revRead').hidden = false;
+}
+async function loadReviews(){
+  if (!location.protocol.startsWith('http')) return;
+  try { const r = await fetch('/api/reviews', { cache: 'no-store' }); if (r.ok) renderReviews((await r.json()).reviews || []); } catch (e) { console.warn('Reviews unavailable', e); }
+}
+function setStars(n){ revStars = n; $('#vStars').querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', i < n); b.setAttribute('aria-pressed', i < n ? 'true' : 'false'); }); }
+$('#vStars').insertAdjacentHTML('beforeend', [1, 2, 3, 4, 5].map(i => `<button type="button" aria-label="${i} star${i > 1 ? 's' : ''}" aria-pressed="false">★</button>`).join(''));
+$('#vStars').querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => setStars(i + 1)));
+$('#vService').insertAdjacentHTML('beforeend', SITE.services.map(s => `<option>${esc(s.name)}</option>`).join('') + '<option>Other</option>');
+document.querySelectorAll('[data-review]').forEach(b => b.addEventListener('click', () => { $('#vErr').textContent = ''; openModal(revModal); }));
+$('#revForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const v = id => $(id).value.trim(), err = m => { $('#vErr').textContent = m; };
+  if (!v('#vFirst') || !v('#vSurname') || !validEmail(v('#vEmail'))) return err('Please add your first name, surname and a valid email address.');
+  if (!v('#vService')) return err('Please choose the service you received.');
+  if (!revStars) return err('Please choose a star rating.');
+  if (v('#vText').length < 10) return err('Please write a few words about your experience.');
+  if (!$('#vConsent').checked) return err('Please tick the box so your review can be shown on the website.');
+  if (!location.protocol.startsWith('http')) return err('Reviews can be posted on the live website.');
+  const btn = $('#vSubmit'); btn.disabled = true; btn.textContent = 'Posting…'; err('');
+  try {
+    const r = await fetch('/api/reviews', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ first: v('#vFirst'), last: v('#vSurname'), email: v('#vEmail'), org: v('#vOrg'), service: v('#vService'), stars: revStars, text: v('#vText'), consent: true, website: $('#vWebsite').value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.ok) throw new Error(d.error || 'Your review could not be posted. Please try again.');
+    e.target.reset(); setStars(0); closeModal(revModal); await loadReviews();
+    $('#revSummary').insertAdjacentHTML('afterbegin', `<strong>Thank you, your review ${d.updated ? 'has been updated' : 'is now live'}.</strong> `);
+    $('#reviews').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (x) { err(x.message); }
+  finally { btn.disabled = false; btn.textContent = 'Post review'; }
+});
+loadReviews();
 route();
 </script>
 <script type="module">

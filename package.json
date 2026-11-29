@@ -1,0 +1,8 @@
+{
+  "name": "dr-hlahla-site",
+  "private": true,
+  "description": "Dr Donald Hlahla's website. Static site plus one Netlify Function for client reviews.",
+  "dependencies": {
+    "@netlify/blobs": ">=8.1.0"
+  }
+}
