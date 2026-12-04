@@ -373,6 +373,9 @@ footer .wrap{display:grid;gap:22px}
 .sw input:checked+span{background:var(--plum)}
 .sw input:checked+span::after{transform:translateX(22px)}
 .sw input:focus-visible+span{outline:3px solid var(--lav2);outline-offset:2px}
+.signin-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;margin-left:12px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:inherit;font-size:.85rem;font-weight:600;cursor:pointer}
+.signin-btn:hover,.signin-btn:focus-visible{background:rgba(255,255,255,.12)}
+@media (max-width:640px){.signin-btn span{display:none}.signin-btn{padding:0 12px;margin-left:auto;margin-right:8px}}
 </style>
 </head>
 <body>
@@ -388,6 +391,7 @@ footer .wrap{display:grid;gap:22px}
       <a href="#page-about">About me</a><a href="#footprint">Footprint</a><a href="#engage">Pricing</a><a href="#page-portfolio">Portfolio</a><a href="#page-books">Bookstore</a><a href="#contact">Contact</a><a href="#" data-register>Register</a>
       <button class="btn btn-primary" data-book>Book now</button>
     </nav>
+    <button type="button" class="signin-btn" data-admin aria-label="Admin sign-in"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Sign in</span></button>
     <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
@@ -596,7 +600,7 @@ footer .wrap{display:grid;gap:22px}
     <div class="socials" id="socials"></div>
     <a class="btn btn-ghost" href="#home">Back to top ↑</a>
   </div>
-  <div class="wrap" style="padding-top:0"><button type="button" class="admin-link" id="admOpen">Admin sign-in</button></div>
+  <div class="wrap" style="padding-top:0"><button type="button" class="admin-link" data-admin>Admin sign-in</button></div>
 </footer>
 
 <!-- ADMIN SIGN-IN -->
@@ -1658,7 +1662,7 @@ async function admLoad(){
   admRender();
 }
 function admShow(){ $('#admin').classList.add('open'); document.body.style.overflow = 'hidden'; admView('inbox'); admLoad(); }
-$('#admOpen').addEventListener('click', () => { if (admToken()) return admShow(); $('#aErr').textContent = ''; openModal($('#admModal')); });
+document.querySelectorAll('[data-admin]').forEach(b => b.addEventListener('click', () => { if (typeof toggleMenu === 'function') toggleMenu(false); if (admToken()) return admShow(); $('#aErr').textContent = ''; openModal($('#admModal')); }));
 $('#admForm').addEventListener('submit', async e => {
   e.preventDefault(); const btn = $('#aSubmit'); $('#aErr').textContent = '';
   if (!location.protocol.startsWith('http')) { $('#aErr').textContent = 'Sign in on the live website.'; return; }
