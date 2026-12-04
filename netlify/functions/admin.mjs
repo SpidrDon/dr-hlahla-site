@@ -25,7 +25,7 @@ function readToken(req) {
 
 export default async (req) => {
   if (!process.env.ADMIN_SECRET || !process.env.ADMIN_USERS) return json({ error: "Admin login is not set up." }, 503);
-  if (req.method === "POST") {
+  if (req.method === "POST" && !new URL(req.url).searchParams.has("prefs")) {
     let b; try { b = await req.json(); } catch { return json({ error: "Invalid request." }, 400); }
     const email = String(b.email || "").trim().toLowerCase();
     if (!checkPassword(email, b.password)) { await sleep(1500); return json({ error: "Email or password is incorrect." }, 401); }
@@ -34,6 +34,21 @@ export default async (req) => {
   }
   const who = readToken(req);
   if (!who) return json({ error: "Please sign in again." }, 401);
+
+  // Notification preferences, one record per admin account.
+  const prefs = getStore({ name: "admin-prefs", consistency: "strong" });
+  const ready = { email: !!process.env.NOTIFY_EMAIL_READY, sms: !!process.env.NOTIFY_SMS_READY };
+  if (new URL(req.url).searchParams.has("prefs")) {
+    if (req.method === "PUT") {
+      let b; try { b = await req.json(); } catch { return json({ error: "Invalid request." }, 400); }
+      const phone = String(b.phone || "").replace(/[^\d+ ]/g, "").trim().slice(0, 20);
+      const rec = { email: b.email === true, sms: b.sms === true, phone, updated: new Date().toISOString() };
+      await prefs.setJSON(who, rec);
+      return json({ ok: true, prefs: rec, ready });
+    }
+    const rec = (await prefs.get(who, { type: "json" })) || { email: true, sms: false, phone: "" };
+    return json({ prefs: rec, ready });
+  }
   const store = getStore({ name: "inbox", consistency: "strong" });
   const { blobs } = await store.list();
   const keys = blobs.map(b => b.key).sort().reverse().slice(0, 500);

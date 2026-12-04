@@ -356,6 +356,23 @@ footer .wrap{display:grid;gap:22px}
 #admin dl{display:grid;grid-template-columns:minmax(110px,180px) 1fr;gap:4px 14px;margin:10px 0 0;font-size:.9rem}
 #admin dt{color:var(--muted)}#admin dd{margin:0;white-space:pre-line;word-break:break-word}
 .admin-link{background:none;border:0;color:inherit;opacity:.7;font:inherit;font-size:.8rem;cursor:pointer;text-decoration:underline;min-height:44px;padding:0}
+#admin .menu{position:relative}
+#admin .menu ul{position:absolute;right:0;top:calc(100% + 6px);margin:0;padding:6px;list-style:none;background:#fff;border-radius:12px;box-shadow:0 8px 24px rgba(40,10,50,.2);min-width:220px;z-index:5}
+#admin .menu li button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--ink);padding:10px 12px;min-height:44px;border-radius:8px;font:inherit;cursor:pointer}
+#admin .menu li button:hover,#admin .menu li button:focus-visible{background:#f1e9f6}
+#admin .menu li.sub{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 12px 2px}
+#admin .prefs{max-width:720px;margin:0 auto;padding:20px}
+#admin .prefs h3{margin:18px 0 6px}
+#admin .pref{background:#fff;border-radius:14px;padding:16px 18px;display:flex;gap:16px;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+#admin .pref p{margin:4px 0 0;font-size:.9rem}
+#admin .pref small{display:block;margin-top:6px;color:var(--muted)}
+.sw{position:relative;flex:0 0 auto;width:52px;height:30px;margin-top:2px}
+.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
+.sw span{position:absolute;inset:0;border-radius:999px;background:#bfb3c8;transition:background .2s}
+.sw span::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.sw input:checked+span{background:var(--plum)}
+.sw input:checked+span::after{transform:translateX(22px)}
+.sw input:focus-visible+span{outline:3px solid var(--lav2);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -602,12 +619,28 @@ footer .wrap{display:grid;gap:22px}
     <div><h2 id="admHead">Client inbox</h2><small id="admWho" style="opacity:.8"></small></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <select id="admFilter" aria-label="Show which form"><option value="">All forms</option></select>
-      <button type="button" id="admRefresh">Refresh</button>
-      <button type="button" id="admOut">Sign out</button>
-      <button type="button" id="admClose" aria-label="Close inbox">Close ×</button>
+      <div class="menu">
+        <button type="button" id="admMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="admMenu">Menu ▾</button>
+        <ul id="admMenu" hidden>
+          <li><button type="button" data-adm="inbox">Client inbox</button></li>
+          <li class="sub">Settings</li>
+          <li><button type="button" data-adm="prefs">Preferences</button></li>
+          <li><button type="button" data-adm="refresh">Refresh</button></li>
+          <li><button type="button" data-adm="out">Sign out</button></li>
+          <li><button type="button" data-adm="close">Close</button></li>
+        </ul>
+      </div>
     </div>
   </div>
   <div class="list" id="admList"></div>
+  <section class="prefs" id="admPrefs" hidden aria-labelledby="prefHead">
+    <h2 id="prefHead" style="margin:0">Preferences</h2>
+    <h3>Email</h3>
+    <div class="pref"><div><strong id="pEmailL">Email notifications</strong><p>When this is on, you get an email each time someone registers, books, sends a message or uploads proof of payment on the website.</p><small id="pEmailS"></small></div><label class="sw"><input type="checkbox" role="switch" id="pEmail" aria-labelledby="pEmailL"><span></span></label></div>
+    <div class="pref"><div><strong id="pSmsL">SMS notifications</strong><p>When this is on, you also get a short text message on your phone for each new registration, booking or message.</p><div class="field" style="margin:10px 0 0"><label for="pPhone">Mobile number for SMS</label><input id="pPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+264 …" maxlength="20"></div><small id="pSmsS"></small></div><label class="sw"><input type="checkbox" role="switch" id="pSms" aria-labelledby="pSmsL"><span></span></label></div>
+    <div class="pref"><div><strong id="pAllL">All notifications</strong><p>Turns every notification on or off at once, for example while you are on leave.</p></div><label class="sw"><input type="checkbox" role="switch" id="pAll" aria-labelledby="pAllL"><span></span></label></div>
+    <p id="pMsg" class="ok-msg" role="status"></p>
+  </section>
 </div>
 
 <div class="overlay" id="view" hidden role="dialog" aria-modal="true"></div>
@@ -1624,7 +1657,7 @@ async function admLoad(){
   if (forms.includes(cur)) $('#admFilter').value = cur;
   admRender();
 }
-function admShow(){ $('#admin').classList.add('open'); document.body.style.overflow = 'hidden'; admLoad(); }
+function admShow(){ $('#admin').classList.add('open'); document.body.style.overflow = 'hidden'; admView('inbox'); admLoad(); }
 $('#admOpen').addEventListener('click', () => { if (admToken()) return admShow(); $('#aErr').textContent = ''; openModal($('#admModal')); });
 $('#admForm').addEventListener('submit', async e => {
   e.preventDefault(); const btn = $('#aSubmit'); $('#aErr').textContent = '';
@@ -1639,9 +1672,45 @@ $('#admForm').addEventListener('submit', async e => {
   finally { btn.disabled = false; btn.textContent = 'Sign in'; }
 });
 $('#admFilter').addEventListener('change', admRender);
-$('#admRefresh').addEventListener('click', admLoad);
-$('#admOut').addEventListener('click', () => { admSet(''); admHide(); });
-$('#admClose').addEventListener('click', admHide);
+
+/* Admin menu + Preferences (saved per account by /api/admin?prefs). */
+const admMenu = $('#admMenu'), admMenuBtn = $('#admMenuBtn');
+const admMenuToggle = open => { admMenu.hidden = !open; admMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+admMenuBtn.addEventListener('click', () => admMenuToggle(admMenu.hidden));
+document.addEventListener('click', e => { if (!e.target.closest('#admin .menu')) admMenuToggle(false); });
+function admView(v){ const prefs = v === 'prefs'; $('#admList').hidden = prefs; $('#admPrefs').hidden = !prefs; $('#admFilter').hidden = prefs; $('#admHead').textContent = prefs ? 'Settings' : 'Client inbox'; if (prefs) loadPrefs(); }
+admMenu.querySelectorAll('[data-adm]').forEach(b => b.addEventListener('click', () => {
+  admMenuToggle(false); const a = b.dataset.adm;
+  if (a === 'inbox') admView('inbox'); else if (a === 'prefs') admView('prefs');
+  else if (a === 'refresh') { admView('inbox'); admLoad(); }
+  else if (a === 'out') { admSet(''); admHide(); } else if (a === 'close') admHide();
+}));
+const syncAll = () => { $('#pAll').checked = $('#pEmail').checked && $('#pSms').checked; };
+function prefStatus(ready){
+  $('#pEmailS').textContent = ready.email ? '' : 'Saved. Emails start once an email service is connected to the site.';
+  $('#pSmsS').textContent = ready.sms ? '' : 'Saved. Text messages start once an SMS service is connected to the site.';
+}
+async function loadPrefs(){
+  $('#pMsg').textContent = 'Loading…';
+  try {
+    const r = await fetch('/api/admin?prefs', { headers: { authorization: 'Bearer ' + admToken() }, cache: 'no-store' }); const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Could not load preferences.');
+    $('#pEmail').checked = !!d.prefs.email; $('#pSms').checked = !!d.prefs.sms; $('#pPhone').value = d.prefs.phone || ''; syncAll(); prefStatus(d.ready); $('#pMsg').textContent = '';
+  } catch (x) { $('#pMsg').textContent = x.message; }
+}
+let prefTimer;
+async function savePrefs(){
+  if ($('#pSms').checked && !$('#pPhone').value.trim()) { $('#pMsg').textContent = 'Add your mobile number so the SMS can reach you.'; }
+  try {
+    const r = await fetch('/api/admin?prefs', { method: 'PUT', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + admToken() }, body: JSON.stringify({ email: $('#pEmail').checked, sms: $('#pSms').checked, phone: $('#pPhone').value }) });
+    const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Could not save.');
+    prefStatus(d.ready); if ($('#pMsg').textContent.indexOf('mobile') < 0 || $('#pPhone').value.trim()) $('#pMsg').textContent = 'Preferences saved.';
+  } catch (x) { $('#pMsg').textContent = x.message; }
+}
+$('#pEmail').addEventListener('change', () => { syncAll(); savePrefs(); });
+$('#pSms').addEventListener('change', () => { syncAll(); savePrefs(); });
+$('#pAll').addEventListener('change', () => { $('#pEmail').checked = $('#pSms').checked = $('#pAll').checked; savePrefs(); });
+$('#pPhone').addEventListener('input', () => { clearTimeout(prefTimer); prefTimer = setTimeout(savePrefs, 800); });
 route();
 </script>
 <script type="module">
