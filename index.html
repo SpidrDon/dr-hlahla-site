@@ -637,7 +637,7 @@ footer .wrap{display:grid;gap:22px}
     <h2 id="prefHead" style="margin:0">Preferences</h2>
     <h3>Email</h3>
     <div class="pref"><div><strong id="pEmailL">Email notifications</strong><p>When this is on, you get an email each time someone registers, books, sends a message or uploads proof of payment on the website.</p><small id="pEmailS"></small></div><label class="sw"><input type="checkbox" role="switch" id="pEmail" aria-labelledby="pEmailL"><span></span></label></div>
-    <div class="pref"><div><strong id="pSmsL">SMS notifications</strong><p>When this is on, you also get a short text message on your phone for each new registration, booking or message.</p><div class="field" style="margin:10px 0 0"><label for="pPhone">Mobile number for SMS</label><input id="pPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+264 …" maxlength="20"></div><small id="pSmsS"></small></div><label class="sw"><input type="checkbox" role="switch" id="pSms" aria-labelledby="pSmsL"><span></span></label></div>
+    <div class="pref"><div><strong id="pSmsL">SMS &amp; WhatsApp notifications (coming later)</strong><p>When this is on, you will also get a short text message for each new registration, booking or message. This switches on once SMS alerts are added for high-volume clients. Until then, clients' WhatsApp messages keep coming to the bookings desk on WhatsApp, as they do now.</p><input id="pPhone" type="hidden"><small id="pSmsS"></small></div><label class="sw"><input type="checkbox" role="switch" id="pSms" aria-labelledby="pSmsL" disabled><span style="opacity:.45"></span></label></div>
     <div class="pref"><div><strong id="pAllL">All notifications</strong><p>Turns every notification on or off at once, for example while you are on leave.</p></div><label class="sw"><input type="checkbox" role="switch" id="pAll" aria-labelledby="pAllL"><span></span></label></div>
     <p id="pMsg" class="ok-msg" role="status"></p>
   </section>
@@ -1685,10 +1685,10 @@ admMenu.querySelectorAll('[data-adm]').forEach(b => b.addEventListener('click', 
   else if (a === 'refresh') { admView('inbox'); admLoad(); }
   else if (a === 'out') { admSet(''); admHide(); } else if (a === 'close') admHide();
 }));
-const syncAll = () => { $('#pAll').checked = $('#pEmail').checked && $('#pSms').checked; };
+const syncAll = () => { $('#pAll').checked = $('#pEmail').checked; };
 function prefStatus(ready){
   $('#pEmailS').textContent = ready.email ? '' : 'Saved. Emails start once an email service is connected to the site.';
-  $('#pSmsS').textContent = ready.sms ? '' : 'Saved. Text messages start once an SMS service is connected to the site.';
+  $('#pSmsS').textContent = '';
 }
 async function loadPrefs(){
   $('#pMsg').textContent = 'Loading…';
@@ -1700,17 +1700,15 @@ async function loadPrefs(){
 }
 let prefTimer;
 async function savePrefs(){
-  if ($('#pSms').checked && !$('#pPhone').value.trim()) { $('#pMsg').textContent = 'Add your mobile number so the SMS can reach you.'; }
   try {
     const r = await fetch('/api/admin?prefs', { method: 'PUT', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + admToken() }, body: JSON.stringify({ email: $('#pEmail').checked, sms: $('#pSms').checked, phone: $('#pPhone').value }) });
     const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Could not save.');
-    prefStatus(d.ready); if ($('#pMsg').textContent.indexOf('mobile') < 0 || $('#pPhone').value.trim()) $('#pMsg').textContent = 'Preferences saved.';
+    prefStatus(d.ready); $('#pMsg').textContent = 'Preferences saved.';
   } catch (x) { $('#pMsg').textContent = x.message; }
 }
 $('#pEmail').addEventListener('change', () => { syncAll(); savePrefs(); });
 $('#pSms').addEventListener('change', () => { syncAll(); savePrefs(); });
-$('#pAll').addEventListener('change', () => { $('#pEmail').checked = $('#pSms').checked = $('#pAll').checked; savePrefs(); });
-$('#pPhone').addEventListener('input', () => { clearTimeout(prefTimer); prefTimer = setTimeout(savePrefs, 800); });
+$('#pAll').addEventListener('change', () => { $('#pEmail').checked = $('#pAll').checked; savePrefs(); });
 route();
 </script>
 <script type="module">
