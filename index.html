@@ -62,7 +62,11 @@ h3.subhead{font-size:1.2rem;font-weight:800;text-transform:uppercase;letter-spac
 .mobile-menu{display:none;padding:8px 20px 20px;border-top:1px solid rgba(185,160,204,.15)}
 .mobile-menu.open{display:grid;gap:4px}
 .mobile-menu a{padding:12px 0;text-decoration:none;border-bottom:1px solid rgba(185,160,204,.1)}
-@media(min-width:960px){.links{display:flex}.menu-btn{display:none}.mobile-menu{display:none!important}}
+.mm-h{font-size:.7rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--lav2);padding:14px 0 2px}
+.mobile-menu .mm-h:first-child{padding-top:6px}
+.menu-btn{min-width:44px;min-height:44px;cursor:pointer}
+@media(min-width:960px){.links{display:flex;margin-left:auto}.menu-btn{margin-left:6px}
+.mobile-menu{position:absolute;top:64px;right:max(20px,calc((100vw - 1200px)/2));width:300px;max-height:calc(100vh - 80px);overflow:auto;background:rgba(31,10,36,.97);border:1px solid rgba(185,160,204,.2);border-top:0;border-radius:0 0 16px 16px;box-shadow:0 18px 40px rgba(0,0,0,.35);padding:8px 22px 20px}}
 
 /* hero */
 .hero{padding:40px 0 64px;overflow:hidden}
@@ -388,7 +392,7 @@ footer .wrap{display:grid;gap:22px}
       <span><b>Dr Donald Hlahla</b><small>Governance · Strategy · People</small></span>
     </a>
     <nav class="links" aria-label="Main">
-      <a href="#page-about">About me</a><a href="#footprint">Footprint</a><a href="#engage">Pricing</a><a href="#page-portfolio">Portfolio</a><a href="#page-books">Bookstore</a><a href="#contact">Contact</a><a href="#" data-register>Register</a>
+      <a href="#page-about">About me</a><a href="#" data-register>Register</a>
       <button class="btn btn-primary" data-book>Book now</button>
     </nav>
     <button type="button" class="signin-btn" data-admin aria-label="Admin sign-in"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Sign in</span></button>
@@ -397,8 +401,15 @@ footer .wrap{display:grid;gap:22px}
     </button>
   </div>
   <div class="mobile-menu" id="mobileMenu">
-    <a href="#page-about">About me</a><a href="#footprint">Footprint</a><a href="#receive">What you receive</a><a href="#engage">Sessions &amp; pricing</a><a href="#packages">Conferences &amp; retreats</a><a href="#page-portfolio">Portfolio</a><a href="#page-books">Bookstore</a><a href="#contact">Contact</a><a href="#" data-register>Register as a client</a>
-    <button class="btn btn-primary" data-book style="margin-top:10px;justify-content:center">Book a consultation</button>
+    <div class="mm-h">Explore</div>
+    <a href="#page-about">About me</a><a href="#footprint">Footprint</a><a href="#receive">What you receive</a>
+    <div class="mm-h">Services &amp; pricing</div>
+    <a href="#engage">Sessions &amp; pricing</a><a href="#packages">Conferences &amp; retreats</a>
+    <div class="mm-h">Work &amp; research</div>
+    <a href="#page-portfolio">Portfolio</a><a href="#page-books">Bookstore</a><a href="#records">Client reviews</a>
+    <div class="mm-h">Get in touch</div>
+    <a href="#contact">Contact</a><a href="#" data-register>Register as a client</a>
+    <button class="btn btn-primary" data-book style="margin-top:12px;justify-content:center">Book a consultation</button>
   </div>
 </header>
 
@@ -1421,7 +1432,9 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const m = document.querySelector('.modal.open'); if (m) closeModal(m); else if (!view.hidden) location.hash = back; });
 function toggleMenu(force){ const m = $('#mobileMenu'), open = force ?? !m.classList.contains('open'); m.classList.toggle('open', open); $('#menuBtn').setAttribute('aria-expanded', open); }
-$('#menuBtn').addEventListener('click', () => toggleMenu());
+$('#menuBtn').addEventListener('click', e => { e.stopPropagation(); toggleMenu(); });
+document.addEventListener('click', e => { if ($('#mobileMenu').classList.contains('open') && !e.target.closest('#mobileMenu,#menuBtn')) toggleMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#mobileMenu').classList.contains('open')) { toggleMenu(false); $('#menuBtn').focus(); } });
 
 renderPricing();
 const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { threshold: .1 }) : null;
