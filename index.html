@@ -343,6 +343,19 @@ footer .wrap{display:grid;gap:22px}
 .starpick button{background:none;border:0;font-size:2rem;line-height:1;color:#c9bcd3;cursor:pointer;min-width:44px;min-height:44px;padding:0}
 .starpick button.on{color:#e0a800}
 .ok-msg{color:#1d6b3a;font-size:.9rem;min-height:1.2em}
+#admin{position:fixed;inset:0;z-index:250;background:#f4eff8;color:var(--ink);overflow:auto;display:none}
+#admin.open{display:block}
+#admin .bar{position:sticky;top:0;background:var(--plum);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+#admin .bar h2{margin:0;font-size:1.1rem;color:#fff}
+#admin .bar button,#admin .bar select{min-height:40px;border-radius:999px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;padding:0 16px;font:inherit;cursor:pointer}
+#admin .bar select option{color:#222}
+#admin .list{max-width:980px;margin:0 auto;padding:20px;display:grid;gap:14px}
+#admin .item{background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 2px 10px rgba(40,10,50,.08)}
+#admin .item h3{margin:0 0 4px;font-size:.98rem}
+#admin .item .when{font-size:.8rem;color:var(--muted)}
+#admin dl{display:grid;grid-template-columns:minmax(110px,180px) 1fr;gap:4px 14px;margin:10px 0 0;font-size:.9rem}
+#admin dt{color:var(--muted)}#admin dd{margin:0;white-space:pre-line;word-break:break-word}
+.admin-link{background:none;border:0;color:inherit;opacity:.7;font:inherit;font-size:.8rem;cursor:pointer;text-decoration:underline;min-height:44px;padding:0}
 </style>
 </head>
 <body>
@@ -566,7 +579,36 @@ footer .wrap{display:grid;gap:22px}
     <div class="socials" id="socials"></div>
     <a class="btn btn-ghost" href="#home">Back to top ↑</a>
   </div>
+  <div class="wrap" style="padding-top:0"><button type="button" class="admin-link" id="admOpen">Admin sign-in</button></div>
 </footer>
+
+<!-- ADMIN SIGN-IN -->
+<div class="modal" id="admModal" role="dialog" aria-modal="true" aria-labelledby="admTitle">
+  <form class="sheet" id="admForm" novalidate>
+    <div class="sheet-head">
+      <div><div class="eyebrow" style="color:var(--lav2)">Private</div><h3 id="admTitle">Admin sign-in</h3></div>
+      <button type="button" class="x" data-close aria-label="Close">×</button>
+    </div>
+    <div class="field"><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="username" required></div>
+    <div class="field"><label for="aPass">Password</label><input id="aPass" type="password" autocomplete="current-password" required></div>
+    <div class="err" id="aErr"></div>
+    <button class="btn btn-dark" type="submit" id="aSubmit" style="width:100%;justify-content:center">Sign in</button>
+  </form>
+</div>
+
+<!-- ADMIN INBOX -->
+<div id="admin" role="dialog" aria-modal="true" aria-labelledby="admHead">
+  <div class="bar">
+    <div><h2 id="admHead">Client inbox</h2><small id="admWho" style="opacity:.8"></small></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <select id="admFilter" aria-label="Show which form"><option value="">All forms</option></select>
+      <button type="button" id="admRefresh">Refresh</button>
+      <button type="button" id="admOut">Sign out</button>
+      <button type="button" id="admClose" aria-label="Close inbox">Close ×</button>
+    </div>
+  </div>
+  <div class="list" id="admList"></div>
+</div>
 
 <div class="overlay" id="view" hidden role="dialog" aria-modal="true"></div>
 
@@ -1554,6 +1596,52 @@ $('#revForm').addEventListener('submit', async e => {
   finally { btn.disabled = false; btn.textContent = 'Post review'; }
 });
 loadReviews();
+/* Admin inbox: sign-in checked by /api/admin; submissions copied there by the submission-created function. */
+const FORM_LABEL = { registration: 'Registration', booking: 'Booking request', contact: 'Contact message', 'article-access': 'Article request', 'proof-of-payment': 'Proof of payment' };
+let admItems = [];
+const admToken = () => { try { return sessionStorage.getItem('dhAdmin') || ''; } catch { return ''; } };
+const admSet = t => { try { t ? sessionStorage.setItem('dhAdmin', t) : sessionStorage.removeItem('dhAdmin'); } catch {} };
+const prettyKey = k => k.replace(/[-_]+/g, ' ').replace(/^./, c => c.toUpperCase());
+function admVal(v){
+  if (v && typeof v === 'object' && v.url) return `<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.filename || 'Open file')}</a>`;
+  if (Array.isArray(v)) return v.map(admVal).join(', ');
+  return esc(String(v ?? ''));
+}
+function admRender(){
+  const f = $('#admFilter').value, list = admItems.filter(i => !f || i.form === f);
+  $('#admList').innerHTML = list.length ? list.map(i => `<article class="item"><h3>${esc(FORM_LABEL[i.form] || i.form)}</h3><div class="when">${esc(new Date(i.created).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }))}</div><dl>${Object.entries(i.data || {}).filter(([k, v]) => v !== '' && v != null && !['form-name', 'bot-field'].includes(k)).map(([k, v]) => `<dt>${esc(prettyKey(k))}</dt><dd>${admVal(v)}</dd>`).join('')}</dl></article>`).join('')
+    : '<p>No messages yet. New registrations, bookings and messages from the website will appear here.</p>';
+}
+function admHide(){ $('#admin').classList.remove('open'); document.body.style.overflow = ''; }
+async function admLoad(){
+  $('#admList').innerHTML = '<p>Loading…</p>';
+  let r, d = {};
+  try { r = await fetch('/api/admin', { headers: { authorization: 'Bearer ' + admToken() }, cache: 'no-store' }); d = await r.json().catch(() => ({})); } catch { $('#admList').innerHTML = '<p>Could not load the inbox. Check your connection and tap Refresh.</p>'; return; }
+  if (!r.ok) { admSet(''); admHide(); $('#aErr').textContent = d.error || 'Please sign in again.'; openModal($('#admModal')); return; }
+  admItems = d.items || []; $('#admWho').textContent = 'Signed in as ' + d.email + ' · ' + admItems.length + ' item' + (admItems.length === 1 ? '' : 's');
+  const forms = [...new Set(admItems.map(i => i.form))], cur = $('#admFilter').value;
+  $('#admFilter').innerHTML = '<option value="">All forms</option>' + forms.map(f => `<option value="${esc(f)}">${esc(FORM_LABEL[f] || f)}</option>`).join('');
+  if (forms.includes(cur)) $('#admFilter').value = cur;
+  admRender();
+}
+function admShow(){ $('#admin').classList.add('open'); document.body.style.overflow = 'hidden'; admLoad(); }
+$('#admOpen').addEventListener('click', () => { if (admToken()) return admShow(); $('#aErr').textContent = ''; openModal($('#admModal')); });
+$('#admForm').addEventListener('submit', async e => {
+  e.preventDefault(); const btn = $('#aSubmit'); $('#aErr').textContent = '';
+  if (!location.protocol.startsWith('http')) { $('#aErr').textContent = 'Sign in on the live website.'; return; }
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  try {
+    const r = await fetch('/api/admin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: $('#aEmail').value.trim(), password: $('#aPass').value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.token) throw new Error(d.error || 'Sign-in failed. Please try again.');
+    admSet(d.token); $('#aPass').value = ''; closeModal($('#admModal')); admShow();
+  } catch (x) { $('#aErr').textContent = x.message; }
+  finally { btn.disabled = false; btn.textContent = 'Sign in'; }
+});
+$('#admFilter').addEventListener('change', admRender);
+$('#admRefresh').addEventListener('click', admLoad);
+$('#admOut').addEventListener('click', () => { admSet(''); admHide(); });
+$('#admClose').addEventListener('click', admHide);
 route();
 </script>
 <script type="module">
